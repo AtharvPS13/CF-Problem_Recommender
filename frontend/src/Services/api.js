@@ -1,115 +1,42 @@
 import axios from 'axios';
 
-export const recommendProblems = async (handle) =>{
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://cf-problem-recommender.onrender.com',
+  timeout: 55000,
+});
 
-    if(!handle.trim()) {
-        return {
-            success:false,
-            error :"Handle cannot be empty"
-        };
-    }
-    try {
-        const BASE_URL = "https://cf-problem-recommender.onrender.com";
-        // const BASE_URL = "http://127.0.0.1:8000";
-        const response = await axios.post(
-        `${BASE_URL}/recommend`,
-        { handle: handle.trim() },
-        {
-            headers: {
-            'Content-Type': 'application/json'
-            }
-        }
-        );
-        return {
-            success:true,
-            recommendations : response.data.recommendations,
-            data:response.data
-        };
-    } catch(error) {
-        console.log("Recommendations API Failed:",error);
-        return {
-            success:false,
-            error: error.response?.data?.message || "Failed to fetch recommendations"
-        }
-    }
+function errorMessage(error) {
+  const detail = error.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (error.code === 'ECONNABORTED') {
+    return 'The server took too long to respond. Try again in a moment.';
+  }
+  return 'Could not reach the service. Try again in a moment.';
 }
 
-export const fetchAccuracy = async () => {
-    try {
-        const BASE_URL = "https://cf-problem-recommender.onrender.com";
-        // const BASE_URL = "http://127.0.0.1:8000";
-        const response = await axios.get(
-            `${BASE_URL}/api/rating-accuracy`);
+export async function recommendProblems(handle, signal) {
+  try {
+    const { data } = await api.post('/recommend', { handle }, { signal });
+    return { success: true, data };
+  } catch (error) {
+    return { success: false, error: errorMessage(error) };
+  }
+}
 
-        return {
-            rating_accuracy : response.data.rating_accuracy,
-            tags_accuracy : response.data.tag_accuracy,
-            success:true
-        };
-    } catch(error){
-        console.error("Error fetching Accuracies",error);
-        return {
-            success: false,
-            error: error.message
-        };  
-     }
-};
+export async function syncProblems(handle, signal) {
+  try {
+    const { data } = await api.get('/syncproblems', { params: { handle }, signal });
+    return { success: true, solvedIds: data.solved_pids };
+  } catch (error) {
+    return { success: false, error: errorMessage(error) };
+  }
+}
 
-export const syncProblems = async (handle) => {
-    try {
-        const BASE_URL = "https://cf-problem-recommender.onrender.com";
-        // const BASE_URL = "http://127.0.0.1:8000";
-        const response = await axios.get(
-            `${BASE_URL}/syncproblems`,
-            {
-                params: { 
-                    handle: handle.trim()
-                },
-                headers: {
-                    'Content-Type': 'application/json'
-                }
-            }
-        );
-
-        return {
-            solved_prob: response.data.solved_pids,
-            success: true
-        };
-    } catch(error) {
-        console.error("Error fetching solved problems", error);
-        return {
-            success: false,
-            error: error.message
-        };  
-    }
-};
-
-export const fetchTagStatistics = async (topN = 15) => {
-    try {
-        const BASE_URL = "https://cf-problem-recommender.onrender.com";
-        // const BASE_URL = "http://127.0.0.1:8000";
-        const response = await axios.get(
-            `${BASE_URL}/api/tag-stats`,
-            {
-                params: { 
-                    top_n: topN
-                },
-                headers: {
-                    'Content-Type': 'application/json'
-                }
-            }
-        );
-
-        return {
-            success: true,
-            data: response.data.data,
-            totalProblems: response.data.total_problems
-        };
-    } catch(error) {
-        console.error("Error fetching tag statistics", error);
-        return {
-            success: false,
-            error: error.message
-        };  
-    }
-};
+export async function fetchTagStatistics(topN = 15) {
+  try {
+    const { data } = await api.get('/api/tag-stats', { params: { top_n: topN } });
+    return { success: true, data: data.data, totalProblems: data.total_problems };
+  } catch (error) {
+    return { success: false, error: errorMessage(error) };
+  }
+}

@@ -1,154 +1,84 @@
-import pandas as pd
 from collections import defaultdict
+
+import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 
-import requests
-from collections import defaultdict
 
-def get_all_codeforces_tags():
-    try:
-        response = requests.get("https://codeforces.com/api/problemset.problems")
-        response.raise_for_status()
-        problems = response.json()["result"]["problems"]
-        
-        all_tags = set()
-        for problem in problems:
-            all_tags.update(problem.get("tags", []))
-            
-        return sorted(all_tags)  
-    
-    except Exception as e:
-        print(f"Error fetching tags: {e}")
-        return []
-
-ALL_CF_TAGS = get_all_codeforces_tags()
-
-def extract_features(labeled_problems,submissions,user_rating):
-    
+def submission_stats(submissions):
     tag_stats = defaultdict(lambda: {"WA": 0, "AC": 0})
     rating_stats = defaultdict(lambda: {"WA": 0, "AC": 0})
     for sub in submissions:
-        problem = sub["problem"]
-        rating = problem.get("rating",0)
-        
-        for tag in problem.get("tags",[]):
-            if sub.get("verdict", "") == "OK":
-                tag_stats[tag]["AC"]+=1
-            else:
-                tag_stats[tag]["WA"]+=1 
-                
-        if rating ==0 :
-            continue
-        elif sub["verdict"]=='OK':
-            rating_stats[rating]["AC"]+=1
-        else:
-            rating_stats[rating]["WA"]+=1 
-                                  
+        problem = sub.get("problem", {})
+        outcome = "AC" if sub.get("verdict") == "OK" else "WA"
+        for tag in problem.get("tags", []):
+            tag_stats[tag][outcome] += 1
+        if rating := problem.get("rating"):
+            rating_stats[rating][outcome] += 1
+    return tag_stats, rating_stats
 
-    features, labels = [], []
+
+def tag_features(problem, all_tags, tag_stats):
+    features = {}
+    problem_tags = set(problem.get("tags", []))
+    for tag in all_tags:
+        present = tag in problem_tags
+        stats = tag_stats.get(tag, {}) if present else {}
+        accepted = stats.get("AC", 0)
+        wrong = stats.get("WA", 0)
+        features[f"tag_{tag}"] = int(present)
+        features[f"{tag}_WA_rate"] = wrong / max(1, accepted + wrong) if present else 0.5
+        features[f"{tag}_AC_rate"] = accepted / max(1, accepted + wrong) if present else 0.5
+    return features
+
+
+def rating_struggle(rating, rating_stats):
+    stats = rating_stats.get(rating, {})
+    wrong = stats.get("WA", 0)
+    return wrong / max(1, wrong + stats.get("AC", 0))
+
+
+def extract_features(labeled_problems, user_rating, all_tags, tag_stats, rating_stats):
+    features = []
     for problem in labeled_problems:
-        feature = {"rating" : problem["rating"]}
-        
-        for tag in ALL_CF_TAGS:
-            feature[f"tag_{tag}"] = 0
-            feature[f"{tag}_WA_rate"] = 0.5
-            feature[f"{tag}_AC_rate"] = 0.5
-        
-        for tag in problem.get("tags",[]):
-            
-            #one-hot encoding for tags
-            feature[f"tag_{tag}"]=1
-            
-            #tags wa and ac rates
-            total_attempts = tag_stats[tag]["WA"] + tag_stats[tag]["AC"]
-            feature[f"{tag}_WA_rate"] = tag_stats[tag]["WA"]/max(1,total_attempts)
-            feature[f"{tag}_AC_rate"] = tag_stats[tag]["AC"]/max(1,total_attempts)
-            
-            
-        prob_rating = problem["rating"]
-        if prob_rating > 0:
-            
-            total_rating_sub = rating_stats[prob_rating]["WA"]+ rating_stats[prob_rating]["AC"]
-            feature["rating_struggle_score"] = rating_stats[prob_rating]["WA"] / max(1,total_rating_sub)   
-            
-            lower_bound = user_rating
-            upper_bound = user_rating + 250
-            
-            if prob_rating <= lower_bound:
-                feature["rating_distance_penalty"] = (lower_bound-prob_rating)/100
-            elif prob_rating > upper_bound:
-                feature["rating_distance_penalty"] = (prob_rating-upper_bound)/100
-            else:
-                feature["rating_distance_penalty"] = 0  
-        else:
-            feature["rating_distance_penalty"] = 0          
-                
-            
-        features.append(feature)
-        labels.append(problem["useful"]) 
-    
-    return pd.DataFrame(features).fillna(0), pd.Series(labels), tag_stats, rating_stats
-            
-            
-def train_model(X,y):
-    
-    model = RandomForestClassifier(
-        n_estimators=60,
-        class_weight={1:2},
-        random_state=42,
-    )
-    model.fit(X,y)
+        rating = problem["rating"]
+        features.append({
+            "rating": rating,
+            **tag_features(problem, all_tags, tag_stats),
+            "rating_struggle_score": rating_struggle(rating, rating_stats),
+            "rating_distance_penalty": max(0, user_rating - rating, rating - user_rating - 250) / 100 if rating else 0,
+        })
+    return pd.DataFrame(features), [problem["useful"] for problem in labeled_problems]
+
+
+def train_model(features, labels):
+    model = RandomForestClassifier(n_estimators=60, class_weight={1: 2}, random_state=42)
+    model.fit(features, labels)
     return model
 
 
-def recommend_problems(model, user_rating, unsolved_problems, tag_stats, rating_stats):
-    recommendations = []
-    
-    # Get the EXACT feature order used during training
-    feature_columns = model.feature_names_in_
-    
-    for prob in unsolved_problems:
-        feat = {
-            "rating": prob.get("rating", 0),
-            "rating_distance_penalty": (
-                max(0, (user_rating - 100 - prob.get("rating", 0)) / 100) 
-                if prob.get("rating", 0) < user_rating - 100
-                else max(0, (prob.get("rating", 0) - (user_rating + 250)) / 100)
-            ), 
+def recommend_problems(model, user_rating, unsolved_problems, tag_stats, rating_stats, all_tags):
+    if not unsolved_problems:
+        return []
+    features = []
+    for problem in unsolved_problems:
+        rating = problem["rating"]
+        features.append({
+            "rating": rating,
+            **tag_features(problem, all_tags, tag_stats),
+            "rating_struggle_score": rating_struggle(rating, rating_stats),
+            "rating_distance_penalty": max(0, user_rating - 100 - rating, rating - user_rating - 250) / 100,
+        })
+
+    probabilities = model.predict_proba(pd.DataFrame(features, columns=model.feature_names_in_))[:, 1]
+    recommendations = [
+        {
+            "problem": problem["name"],
+            "contestId": problem["contestId"],
+            "index": problem["index"],
+            "rating": problem["rating"],
+            "usefulness_score": float(probability),
         }
-        
-        prob_rating = prob.get("rating", 0)
-        if prob_rating > 0:
-            total_rating_subs = rating_stats[prob_rating]["WA"] + rating_stats[prob_rating]["AC"]
-            feat["rating_struggle_score"] = rating_stats[prob_rating]["WA"] / max(1, total_rating_subs)
-        else:
-            feat["rating_struggle_score"] = 0.5
-
-        
-        for tag in ALL_CF_TAGS:
-            feat[f"tag_{tag}"] = 0
-            feat[f"{tag}_WA_rate"] = 0.5
-            feat[f"{tag}_AC_rate"] = 0.5
-            
-        for tag in prob.get("tags", []):
-            feat[f"tag_{tag}"] = 1
-            total_tag_subs = tag_stats[tag]["WA"] + tag_stats[tag]["AC"]
-            feat[f"{tag}_WA_rate"] = tag_stats[tag]["WA"] / max(1, total_tag_subs)
-            feat[f"{tag}_AC_rate"] = tag_stats[tag]["AC"] / max(1, total_tag_subs)
-
-        
-        X_pred = pd.DataFrame([feat], columns=feature_columns).fillna(0)
-        
-        usefulness_prob = model.predict_proba(X_pred)[0][1]
-        
-        if usefulness_prob > 0.5:
-            recommendations.append({
-                "problem": prob["name"],
-                "contestId": prob["contestId"],
-                "index": prob["index"],
-                "rating": prob.get("rating", 0),
-                "usefulness_score": usefulness_prob,
-            })
-    
-    return sorted(recommendations, key=lambda x: -x["usefulness_score"])[:50]
-    
+        for problem, probability in zip(unsolved_problems, probabilities)
+        if probability > 0.5
+    ]
+    return sorted(recommendations, key=lambda item: -item["usefulness_score"])[:50]

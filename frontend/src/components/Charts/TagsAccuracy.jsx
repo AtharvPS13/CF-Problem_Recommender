@@ -1,42 +1,16 @@
-import React, { useEffect, useState } from 'react'
-import {BarChart,Bar,XAxis,YAxis,CartesianGrid,Tooltip,Legend,Cell} from 'recharts';
-import { fetchAccuracy } from '../../Services/api';
-import './TagsAccuracy.css'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-function TagsAccuracy() {
-
-  const [data,setData] =useState([])
-
-  useEffect(() => {
-    const loadData = async () => {
-      const result = await fetchAccuracy()
-      if(result.success) {
-        setData(Array.isArray(result.tags_accuracy) ? result.tags_accuracy : []);
-        console.log("Accuracy:",result.tags_accuracy)
-      }
-    }
-    loadData()
-  },[])
-  
+export default function TagsAccuracy({ data }) {
   return (
-    <div>
-        <BarChart className='tags-chart'
-        width={900}
-        height={400}
-        data={data}
-        >
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis 
-            dataKey="tag" 
-            interval={0}
-            tickFormatter={(value) => value.slice(0, 7) + '...'} 
-          />
-          <YAxis domain={[0,100]} />
-          <Legend />
-          <Bar dataKey="accuracy" fill="#8884d8" label animationDuration={500} />
-        </BarChart>
-    </div>
-  )
+    <ResponsiveContainer width="100%" height={320}>
+      <BarChart data={data} layout="vertical" margin={{ right: 16 }}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis type="number" domain={[0, 100]} tickFormatter={value => `${value}%`} />
+        <YAxis type="category" dataKey="tag" width={100}
+          tickFormatter={value => value.length > 13 ? `${value.slice(0, 12)}.` : value} />
+        <Tooltip formatter={value => [`${value}%`, 'Accepted']} />
+        <Bar dataKey="accuracy" fill="#93c5fd" />
+      </BarChart>
+    </ResponsiveContainer>
+  );
 }
-
-export default TagsAccuracy
