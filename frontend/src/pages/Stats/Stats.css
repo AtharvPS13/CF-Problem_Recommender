@@ -1,0 +1,21 @@
+.accuracy-summary {
+  margin: 0 0 1.15rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.accuracy-summary > div { padding: 0.85rem clamp(0.55rem, 3vw, 1.35rem); }
+.accuracy-summary > div + div { border-left: 1px solid var(--line); }
+.accuracy-summary dt { color: var(--muted); font-size: 0.82rem; }
+.accuracy-summary dd { margin: 0.15rem 0 0; font-size: clamp(1.3rem, 4vw, 1.85rem); font-weight: 650; font-variant-numeric: tabular-nums; }
+.accuracy-layout { display: grid; grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.accuracy-section p { margin-top: 0.35rem; color: var(--muted); font-size: 0.875rem; }
+.accuracy-section-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.75rem; }
+.accuracy-section-heading > div { flex: 1 1 12rem; }
+.accuracy-sort { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.8rem; }
+
+@media (max-width: 850px) {
+  .accuracy-layout { grid-template-columns: 1fr; }
+}

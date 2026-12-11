@@ -1,128 +1,65 @@
-import React, { useState, useEffect } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { useEffect, useState } from 'react';
 import { fetchTagStatistics } from '../../Services/api';
+import '../../components/Charts/ChartTable.css';
 import './Stats2.css';
 
 export default function Stats2() {
-  const [tagData, setTagData] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [response, setResponse] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [bucket, setBucket] = useState('1000-1300');
 
   useEffect(() => {
-    loadTagStatistics();
-  }, []);
+    const controller = new AbortController();
+    fetchTagStatistics(15, controller.signal).then(result => {
+      if (!controller.signal.aborted) setResponse(result);
+    });
+    return () => controller.abort();
+  }, [attempt]);
 
-  const loadTagStatistics = async () => {
-    setLoading(true);
-    setError(null);
-    const result = await fetchTagStatistics(15);
-    
-    if (result.success) {
-      setTagData(result.data);
-    } else {
-      setError(result.error || 'Failed to fetch tag statistics');
-    }
-    setLoading(false);
-  };
-
-  // Convert data to format suitable for Recharts
-  const prepareChartData = (bucketLabel, tags, frequencies) => {
-    return tags.map((tag, index) => ({
-      tag: tag.length > 15 ? tag.substring(0, 15) + '...' : tag,
-      frequency: frequencies[index],
-      fullTag: tag
-    }));
-  };
-
-  const bucketLabels = ['0-1000', '1000-1300', '1300-1600', '1600-1900', '1900-2100'];
+  const buckets = Object.keys(response?.data ?? {});
+  const selected = buckets.includes(bucket) ? bucket : buckets[0];
+  const data = response?.data?.[selected];
+  const max = Math.max(1, ...(data?.frequencies ?? []));
 
   return (
-    <div className="stats2-container">
-      <div className="stats2-header">
-        <h1 className="stats2-title">Tag Frequency Statistics by Rating</h1>
-        <p className="stats2-subtitle">Top 15 tags for each rating bucket from Codeforces problems</p>
-      </div>
-
-      {loading && (
-        <div className="stats2-loading">
-          <p>Loading tag statistics...</p>
-        </div>
-      )}
-
-      {error && (
-        <div className="stats2-error">
-          <p>Error: {error}</p>
-          <button onClick={loadTagStatistics} className="stats2-retry-btn">
-            Retry
-          </button>
-        </div>
-      )}
-
-      {!loading && !error && Object.keys(tagData).length === 0 && (
-        <div className="stats2-empty">
-          <p>No data available. Click retry to fetch statistics.</p>
-          <button onClick={loadTagStatistics} className="stats2-retry-btn">
-            Fetch Data
-          </button>
-        </div>
-      )}
-
-      {!loading && !error && Object.keys(tagData).length > 0 && (
-        <div className="stats2-charts">
-          {bucketLabels.map((bucketLabel) => {
-            const bucketData = tagData[bucketLabel];
-            if (!bucketData || !bucketData.tags || bucketData.tags.length === 0) {
-              return null;
-            }
-
-            const chartData = prepareChartData(bucketLabel, bucketData.tags, bucketData.frequencies);
-
-            return (
-              <div key={bucketLabel} className="stats2-chart-card">
-                <h2 className="stats2-chart-title">Rating: {bucketLabel}</h2>
-                <ResponsiveContainer width="100%" height={400}>
-                  <BarChart
-                    data={chartData}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 80 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                    <XAxis
-                      dataKey="tag"
-                      angle={-45}
-                      textAnchor="end"
-                      height={100}
-                      tick={{ fill: '#9ca3af', fontSize: 12 }}
-                    />
-                    <YAxis tick={{ fill: '#9ca3af' }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#020617',
-                        border: '1px solid #374151',
-                        borderRadius: '6px',
-                        color: '#e5e7eb'
-                      }}
-                      formatter={(value, name, props) => [
-                        `${value} problems`,
-                        props.payload.fullTag
-                      ]}
-                    />
-                    <Legend
-                      wrapperStyle={{ color: '#e5e7eb' }}
-                    />
-                    <Bar
-                      dataKey="frequency"
-                      fill="#3b82f6"
-                      name="Problem Count"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <main className="page">
+      <header className="page-heading">
+        <h1>Problemset tag frequency</h1>
+        <p>Explore the most common Codeforces tags at each difficulty.</p>
+      </header>
+      <section className="panel catalog" aria-labelledby="catalog-title">
+        <header className="catalog-heading">
+          <h2 id="catalog-title">{selected ? `Rating: ${selected}` : 'Tags by rating'}</h2>
+          {data && <label>Problem rating
+            <select className="field" value={selected} onChange={event => setBucket(event.target.value)}>
+              {buckets.map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>}
+        </header>
+        {!response && <p className="muted" role="status">Loading tag statistics…</p>}
+        {response && !response.success && <div className="catalog-error">
+          <p className="error-message" role="alert">{response.error}</p>
+          <button className="button" type="button" onClick={() => {
+            setResponse(null);
+            setAttempt(previous => previous + 1);
+          }}>Retry</button>
+        </div>}
+        {response?.success && !data?.tags.length && <p className="muted">No tags in this range.</p>}
+        {Boolean(data?.tags.length) && (
+          <table className="chart-table" aria-labelledby="catalog-title">
+            <thead><tr><th scope="col">Tag</th><th scope="col">Frequency</th><th scope="col">Problems</th></tr></thead>
+            <tbody>{data.tags.map((tag, index) => (
+              <tr key={tag}>
+                <th scope="row">{tag}</th>
+                <td><span className="chart-meter" aria-hidden="true">
+                  <span style={{ width: `${100 * data.frequencies[index] / max}%` }} />
+                </span></td>
+                <td>{data.frequencies[index]}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </section>
+    </main>
   );
 }
-

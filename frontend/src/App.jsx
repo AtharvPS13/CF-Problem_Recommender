@@ -1,5 +1,4 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
-import './App.css'
 import Problems from './pages/Problems/Problems'
 import Stats from './pages/Stats/Stats'
 import Stats2 from './pages/Stats2/Stats2'

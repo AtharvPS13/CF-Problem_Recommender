@@ -1,0 +1,39 @@
+.chart-table {
+  width: 100%;
+  margin-top: 0.9rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.88rem;
+}
+
+.chart-table th, .chart-table td {
+  padding: 0.6rem 0.55rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.chart-table thead th { background: var(--control); color: var(--muted); font-size: 0.77rem; }
+.chart-table thead th:first-child { width: 36%; }
+.chart-table thead th:last-child { width: 23%; }
+.chart-table th[scope='row'] { font-weight: 650; }
+.chart-table tr > :last-child { text-align: right; }
+.chart-table td:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chart-table tbody tr:last-child > * { border-bottom: 0; }
+.chart-table tbody tr:is(:hover, :focus-within) > * { background: var(--hover); }
+.chart-table tbody a { color: var(--accent); }
+.chart-table tbody a:hover { color: var(--accent-strong); }
+
+.chart-rate { display: flex; align-items: center; gap: 0.55rem; }
+.chart-rate strong { min-width: 2.55rem; text-align: right; font-variant-numeric: tabular-nums; }
+.chart-meter { flex: 1; display: block; height: 0.45rem; border-radius: 1rem; overflow: hidden; background: var(--line); }
+.chart-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+
+@media (max-width: 420px) {
+  .chart-table th, .chart-table td { padding-inline: 0.35rem; }
+  .chart-table thead th:last-child { width: 26%; }
+  .chart-table { font-size: 0.8rem; }
+  .chart-rate { gap: 0.25rem; }
+  .chart-rate strong { min-width: 2.15rem; }
+}

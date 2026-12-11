@@ -79,6 +79,7 @@ class RecommendationTests(unittest.TestCase):
         self.assertIn("score;dur=", response.headers["Server-Timing"])
         self.assertTrue(result["recommendations"])
         self.assertEqual({item["contestId"] for item in result["recommendations"]}, {1902})
+        self.assertEqual(result["recommendations"][0]["tags"], ["greedy"])
         self.assertEqual(upstream.call_count, 3)
 
         self.assertEqual(self.recommend("alpha").status_code, 200)

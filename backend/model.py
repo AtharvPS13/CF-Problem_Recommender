@@ -76,6 +76,7 @@ def recommend_problems(model, user_rating, unsolved_problems, tag_stats, rating_
             "contestId": problem["contestId"],
             "index": problem["index"],
             "rating": problem["rating"],
+            "tags": problem.get("tags", []),
             "usefulness_score": float(probability),
         }
         for problem, probability in zip(unsolved_problems, probabilities)

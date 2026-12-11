@@ -1,24 +1,11 @@
-.custom-tooltip {
-    padding: 8px;
-    margin: 0px;
-    background: #000;
-    border-radius: 7px;
-    color: white;
-    opacity: 83%;
+.rating-chart { margin-block: 1rem 0.65rem; }
+.rating-tooltip {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--canvas);
+  color: var(--ink);
+  box-shadow: 0 0.45rem 1rem #0006;
+  font-size: 0.84rem;
 }
-.custom-tooltip p {
-    padding: 0px;
-    margin: 0px;
-}
-.Accepted {
-    color: rgb(84, 222, 84);
-}
-.Wrong {
-    color: rgb(201, 55, 55);
-}
-
-.bar-chart {
-    display: flex;
-    justify-content: center;
-}
-
+.rating-details summary { width: fit-content; cursor: pointer; color: var(--accent); font-size: 0.875rem; }

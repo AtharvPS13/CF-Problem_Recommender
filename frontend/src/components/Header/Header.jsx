@@ -1,44 +1,20 @@
-import React from 'react'
-import './Header.css'
-import {NavLink} from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom';
+import './Header.css';
 
-function Header() {
-
+export default function Header() {
   return (
-    <div>
-      <nav>
-        <div className='containerHeader'>
-          <div className='links'>
-            <NavLink 
-              to="/" 
-              className={({ isActive }) =>
-                isActive ? "navLink active-link" : "navLink"
-              }
-            >
-              Problems
-            </NavLink>
-            <NavLink 
-              to="/notes" 
-              className={({ isActive }) =>
-                isActive ? "navLink active-link" : "navLink"
-              }
-            >
-              Notes
-            </NavLink>
-            <NavLink 
-              to="/stats2" 
-              className={({ isActive }) =>
-                isActive ? "navLink active-link" : "navLink"
-              }
-            >
-              Stats
-            </NavLink>
-          </div>
-        </div>
-      </nav>
-      
-    </div>
-  )
+    <header className="site-header">
+      <div className="site-header-inner">
+        <Link className="site-brand" to="/">
+          <img src="/Codeforces.svg" alt="" width="22" height="22" /> CF Recommender
+        </Link>
+        <nav className="site-nav" aria-label="Main navigation">
+          <NavLink to="/" end>Problems</NavLink>
+          <NavLink to="/stats">Accuracy</NavLink>
+          <NavLink to="/stats2">Stats</NavLink>
+          <NavLink to="/notes">Notes</NavLink>
+        </nav>
+      </div>
+    </header>
+  );
 }
-
-export default Header

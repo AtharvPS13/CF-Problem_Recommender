@@ -32,9 +32,9 @@ export async function syncProblems(handle, signal) {
   }
 }
 
-export async function fetchTagStatistics(topN = 15) {
+export async function fetchTagStatistics(topN = 15, signal) {
   try {
-    const { data } = await api.get('/api/tag-stats', { params: { top_n: topN } });
+    const { data } = await api.get('/api/tag-stats', { params: { top_n: topN }, signal });
     return { success: true, data: data.data, totalProblems: data.total_problems };
   } catch (error) {
     return { success: false, error: errorMessage(error) };

@@ -1,44 +1,115 @@
 # Codeforces Problem Recommender
 
-## Try the live demo
+Build a Codeforces practice shortlist from the problems you've attempted, the topics you've struggled with, and your current contest rating. The app uses public Codeforces submissions to recommend unsolved problems and show where you could focus your next practice session.
 
-Open the [live demo](https://cf-problem-recommender.vercel.app/) and select **Try Atharv_S_13**, or enter your own rated Codeforces handle and select **Get Problems**. Open any recommendation on Codeforces, use **Sync Problems** to check for accepted submissions, or select **Submission accuracy** to see the rating and tag breakdown for that result. **Stats** shows tag frequencies across the Codeforces problemset. **Notes** saves solved and skipped problems and notes in your browser.
+[Open the live demo](https://cf-problem-recommender.vercel.app/) · [Report an issue](https://github.com/AtharvPS13/CF-Problem_Recommender/issues)
 
-## How data flows
+## Try it
 
-1. React sends a handle to FastAPI. The backend fetches the Codeforces profile and submission history and loads the public problem catalog.
-2. FastAPI uses up to 500 recent submissions to build features and fit a Random Forest. It filters out accepted problems using the full submission history and scores the remaining candidates in a batch.
-3. FastAPI returns a shortlist and its submission accuracy together. React saves the result by handle and renders the accuracy charts with Recharts.
+1. Select **Try Atharv_S_13** or enter your own rated Codeforces handle and select **Get Problems**.
+2. Filter the shortlist by rating, tag, or solve status. Use **Show tags** to reveal tags on problem cards when you want a hint.
+3. Open a problem on Codeforces. Mark it solved locally or use **Sync Problems** to check for an accepted submission. **Save for review** adds it to the queue in **Notes**.
+4. Open **Submission accuracy** to see acceptance rates and submission counts by tag and difficulty. Sort by lowest acceptance to inspect difficult topics, and select a linked tag to filter your current shortlist.
 
-The React/Vite frontend runs on Vercel. The FastAPI backend runs on Render, where an idle instance may take time to wake up.
+**Stats** shows how frequently tags appear across rating ranges in the Codeforces problemset. Practice progress and notes are saved in the current browser. The first hosted request may take longer while the Render service wakes up.
+
+![Submission accuracy dashboard with the highlighted tag row, acceptance rates, and counts](docs/submission-accuracy.webp)
+
+*Dashboard shown with sample submissions.*
+
+## How recommendations work
+
+1. FastAPI fetches the user's public profile and submission history from the [Codeforces API](https://codeforces.com/apiHelp) and reads the cached problem catalog.
+2. The backend uses finalized verdicts from up to 500 recent submissions to calculate tag and rating statistics. It labels attempted problems for training based on whether they were left unsolved or took multiple attempts.
+3. A scikit-learn Random Forest scores candidate problems in a batch. The candidate set excludes problems with accepted submissions anywhere in the fetched history and uses a rating window from 150 below to 350 above the user's rating.
+4. The API samples up to 12 picks from the highest-scoring candidates and sends the shortlist and submission statistics in one response.
+
+Accuracy is **accepted submissions divided by total counted submissions** in each group. A submission can count toward more than one tag. Recommendations require a rated handle with enough varied submission history to train the model.
 
 ## Run locally
 
-In the backend directory, use Python 3.10 or newer:
+**Requirements**
 
-```sh
+Node.js 20.19+ or 22.12+ with npm, Python 3.10 or newer, and access to the public Codeforces API.
+
+```bash
+git clone https://github.com/AtharvPS13/CF-Problem_Recommender.git
+cd CF-Problem_Recommender
+```
+
+### Start the backend
+
+```bash
 cd backend
+python -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m uvicorn api:app --reload
 ```
 
-In a separate terminal, create `frontend/.env.local` with `VITE_API_BASE_URL=http://127.0.0.1:8000` and start Vite with Node.js 20.19+ or 22.12+:
+In Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.ps1` in place of the `source` command. The API listens on `http://127.0.0.1:8000`. Open [Swagger UI](http://127.0.0.1:8000/docs) to browse the routes.
 
-```sh
+### Start the frontend
+
+In a second terminal, create `frontend/.env.local` with the following value.
+
+```dotenv
+VITE_API_BASE_URL=http://127.0.0.1:8000
+```
+
+Start the frontend with these commands.
+
+```bash
 cd frontend
 npm ci
 npm run dev
 ```
 
-## API
+Open the local URL printed by Vite, typically `http://localhost:5173`. Restart Vite after changing the environment file.
 
-| Method | Endpoint | Response |
+## API reference
+
+| Method | Route | Result |
 | --- | --- | --- |
-| POST | `/recommend` | Recommendations and submission accuracy for the JSON body `{"handle":"Atharv_S_13"}` |
-| GET | `/api/rating-accuracy?handle=Atharv_S_13` | Current submission accuracy for the requested handle |
-| GET | `/syncproblems?handle=Atharv_S_13` | IDs of problems with accepted submissions |
-| GET | `/api/tag-stats` | Catalog tag frequencies by rating bucket |
+| POST | `/recommend` | Profile rating, shortlist, and submission statistics. JSON body `{"handle":"Atharv_S_13"}`. |
+| GET | `/api/rating-accuracy?handle=Atharv_S_13` | Submission counts and acceptance rates by problem rating and tag. |
+| GET | `/syncproblems?handle=Atharv_S_13` | Codeforces problem IDs with an accepted submission. |
+| GET | `/api/tag-stats?top_n=15` | Most common tags and their counts by rating range. |
 
-## Verification
+```bash
+curl http://127.0.0.1:8000/recommend \
+  -H 'Content-Type: application/json' \
+  -d '{"handle":"Atharv_S_13"}'
+```
 
-Run `npm run build` from `frontend`. For focused backend checks, install `httpx` alongside the backend requirements and run `python -B -m unittest -v` from `backend`. The checks use mocked Codeforces responses.
+## Project structure
+
+| Path | Responsibility |
+| --- | --- |
+| [frontend/src/pages](frontend/src/pages) | Practice picks, submission accuracy, problemset statistics, and notes. |
+| [frontend/src/index.css](frontend/src/index.css) | Shared theme colors, focus styles, controls, and page layout. |
+| [frontend/src/components/Charts](frontend/src/components/Charts) | Recharts visualization and shared table styling. |
+| [frontend/src/Services/api.js](frontend/src/Services/api.js) | Axios client and API error messages. |
+| [backend/api.py](backend/api.py) | FastAPI routes, shortlist construction, and API responses. |
+| [backend/main.py](backend/main.py) | Codeforces requests, catalog cache, and submission processing. |
+| [backend/model.py](backend/model.py) | pandas feature construction and scikit-learn training and scoring. |
+
+The hosted app uses **React, Vite, React Router, and Recharts** on Vercel, with **FastAPI, pandas, and scikit-learn** on Render. Vercel builds `frontend` with `npm run build` and serves `dist`. The frontend's `VITE_API_BASE_URL` points to the public Render API. The [Vercel rewrites](frontend/vercel.json) let users reload an internal route directly.
+
+## Development checks
+
+Run the frontend checks from `frontend`.
+
+```bash
+npm run lint
+npm run build
+```
+
+Run the backend checks from `backend` with the virtual environment active.
+
+```bash
+python -m pip install httpx
+python -B -m unittest -v
+```
+
+The API tests mock Codeforces responses and cover handle validation, recommendation filtering, analytics for separate users, and upstream failures. Include the affected route and a screenshot when reporting a visual issue.
